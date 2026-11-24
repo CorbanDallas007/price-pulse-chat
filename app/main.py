@@ -1,17 +1,22 @@
 import asyncio
+import logging
+import os
+import sys
 import time
 from contextlib import asynccontextmanager
+from typing import Optional
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-import os
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from app.browser_pool import browser_pool
 from app.config import settings
 from app.models import SearchRequest, SearchResponse
 from app.orchestrator import Orchestrator
-
-import logging
 
 logger = logging.getLogger("stealth-price-chat")
 
@@ -28,9 +33,6 @@ async def lifespan(app: FastAPI):
         await orchestrator.close()
     await browser_pool.stop()
 
-
-from app.browser_pool import browser_pool
-from typing import Optional
 
 app = FastAPI(title="stealth-price-chat", version="3.0.0", lifespan=lifespan)
 

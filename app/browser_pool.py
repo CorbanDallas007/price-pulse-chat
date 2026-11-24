@@ -33,19 +33,28 @@ class BrowserPool:
         self._started = False
 
     async def start(self) -> None:
-        """Запуск браузера при старте FastAPI (lifespan)."""
+        """Запуск браузера при старте FastAPI (lifespan).
+
+        Если бинарник Camoufox недоступен, сервер всё равно стартует,
+        а браузерные скраперы (Авито, Ozon) будут возвращать ошибку.
+        """
         if self._started:
             return
         logger.info("Запуск Camoufox браузера (headless=%s)...", settings.HEADLESS_MODE)
-        self._browser = await AsyncCamoufox(
-            headless=settings.HEADLESS_MODE,
-            persistent_context=True,
-            user_data_dir="./browser_profile",
-            humanize=True,
-            os="windows",
-        ).start()
-        self._started = True
-        logger.info("Camoufox браузер запущен.")
+        try:
+            self._browser = await AsyncCamoufox(
+                headless=settings.HEADLESS_MODE,
+                persistent_context=True,
+                user_data_dir="./browser_profile",
+                humanize=True,
+                os="windows",
+            ).start()
+            self._started = True
+            logger.info("Camoufox браузер запущен.")
+        except Exception as exc:
+            logger.warning("Camoufox недоступен (%s). Браузерные скраперы будут недоступны.", exc)
+            self._browser = None
+            self._started = False
 
     async def stop(self) -> None:
         """Остановка браузера при завершении работы приложения."""
@@ -60,9 +69,9 @@ class BrowserPool:
 
         Вызывающий код должен закрыть страницу в блоке finally.
         """
-        await self._tab_semaphore.acquire()
         if self._browser is None:
-            raise RuntimeError("BrowserPool не запущен. Вызовите start() primero.")
+            raise RuntimeError("Camoufox браузер не запущен. Проверьте, что бинарник скачан (python -m camoufox fetch).")
+        await self._tab_semaphore.acquire()
         context = await self._browser.new_context()
         page = await context.new_page()
         return page, context, self._tab_semaphore

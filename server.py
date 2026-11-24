@@ -19,6 +19,8 @@ from curl_cffi.requests import AsyncSession, RequestsError
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 load_dotenv()
@@ -481,6 +483,13 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+@app.get("/")
+async def root() -> FileResponse:
+    return FileResponse("static/index.html")
 
 engine = PriceSearchEngine()
 
