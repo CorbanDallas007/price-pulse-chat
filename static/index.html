@@ -106,21 +106,21 @@ h1 { font-size:1.5rem; font-weight:700; }
     const query=searchInput.value.trim();
     if(!query)return;
     btnSearch.disabled=true;resultsEl.innerHTML='';telemetryEl.textContent='';setStatus('Опрос агрегаторов и маркетплейсов...',true);
-    const condition=chkCondition.checked?'all':'new';
     const startTime=performance.now();
     try{
-      const resp=await fetch('http://localhost:8000/api/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query,condition})});
+      const resp=await fetch('http://localhost:8000/api/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query})});
       if(!resp.ok)throw new Error('Ошибка сервера: '+resp.status);
       const data=await resp.json();
+      const items=data.results||[];
       const elapsedMs=Math.round(performance.now()-startTime);
-      setStatus(`Поиск завершён: найдено ${data.items.length} предложений`,false);
-      const checked=data.sources.filter(s=>s.items_found>0).length;const total=data.sources.length;
-      telemetryEl.textContent=`Найдено за ${elapsedMs} мс \u2022 Проверено площадок: ${checked}/${total}`;
-      if(data.items.length===0){resultsEl.innerHTML='<div style="color:var(--muted);padding:20px;text-align:center;">Подходящих предложений не найдено</div>';}
+      setStatus(`Поиск завершён: найдено ${items.length} предложений`,false);
+      const total=data.sources?data.sources.length:0;
+      telemetryEl.textContent=`Найдено за ${elapsedMs} мс \u2022 Проверено площадок: ${total}`;
+      if(items.length===0){resultsEl.innerHTML='<div style="color:var(--muted);padding:20px;text-align:center;">Подходящих предложений не найдено</div>';}
       else{
-        resultsEl.innerHTML=data.items.map((offer,idx)=>`<div class="card"><span class="badge ${getBadgeClass(offer.marketplace)}${offer.is_used?' badge-used':''}">${escapeHtml(offer.marketplace)}${offer.is_used?' \u00b7 Б/У':''}</span><div class="card-info"><div class="card-title">${escapeHtml(offer.title)}</div><div class="card-price">${formatPrice(offer.price)}</div><div class="card-actions"><a href="${escapeHtml(offer.url)}" class="btn-buy" target="_blank" rel="noopener noreferrer">Купить</a></div></div></div>`).join('');
+        resultsEl.innerHTML=items.map((offer,idx)=>`<div class="card"><span class="badge ${getBadgeClass(offer.marketplace)}">${escapeHtml(offer.marketplace)}</span><div class="card-info"><div class="card-title">${escapeHtml(offer.title)}</div><div class="card-price">${formatPrice(offer.price)}</div><div class="card-actions"><a href="${escapeHtml(offer.url)}" class="btn-buy" target="_blank" rel="noopener noreferrer">Купить</a></div></div></div>`).join('');
       }
-      addToHistory(query,data.items.length);
+      addToHistory(query,items.length);
     }catch(err){setStatus('Ошибка: '+err.message,false);console.error(err);}
     finally{btnSearch.disabled=false;}
   }
