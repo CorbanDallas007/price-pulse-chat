@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Photo Try-On</title>
+<style>
+  body{font-family:sans-serif; max-width:800px; margin:2rem; background:#f4f4f4; color:#333}
+  .container{background:white; padding:2rem; border-radius:8px; margin-top:1rem}
+  .drop-zone{border:2dashed #ccc; padding:2rem; text-align:center; margin:1rem 0; cursor:pointer}
+  .drop-zone:hover{border-color:#666}
+  .result{margin-top:1rem; text-align:center}
+  img{max-width:100%; height:auto; border:1px solid #ddd}
+  .btn{padding:0.5rem 1rem; cursor:pointer; background:#0066cc; color:white; border:none; border-radius:4px}
+  .btn:hover{background:#0055aa}
+</style>
+</head>
+<body>
+<div class="container">
+  <h2>Photo Try-On</h2>
+  <div class="drop-zone" id="personZone">Загрузить фото человека</div>
+  <div class="drop-zone" id="clothesZone">Загрузить фото одежды</div>
+  <br>
+  <button class="btn" id="runBtn" disabled>Наложить</button>
+  <div class="result" id="resultArea"></div>
+</div>
+
+<script>
+  const personZone = document.getElementById('personZone');
+  const clothesZone = document.getElementById('clothesZone');
+  const runBtn = document.getElementById('runBtn');
+  const resultArea = document.getElementById('resultArea');
+  let personFile = null;
+  let clothesFile = null;
+
+  ['personZone', 'clothesZone'].forEach(id => {
+    const zone = document.getElementById(id);
+    zone.addEventListener('click', () => document.getElementById(id).querySelector('input').click());
+    zone.addEventListener('dragover', e => e.preventDefault());
+    zone.addEventListener('drop', e => {
+      e.preventFile = e.dataTransfer.files[0];
+      const input = zone.querySelector('input');
+      const dt = new DataTransfer();
+      dt.items.add(e.dataTransfer.files[0]);
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change'));
+    });
+  });
+
+  const personInput = document.createElement('input');
+  personInput.type = 'file';
+  personInput.accept = 'image/*';
+  personZone.appendChild(personInput);
+  personInput.addEventListener('change', e => {
+    personFile = e.target.files[0];
+    personZone.innerHTML = `<strong>${personFile.name}</strong>`;
+    checkReady();
+  });
+
+  const clothesInput = document.createElement('input');
+  clothesInput.type = 'file';
+  clothesInput.accept = 'image/*';
+  clothesZone.appendChild(clothesInput);
+  clothesInput.addEventListener('change', e => {
+    clothesFile = e.target.files[0];
+    clothesZone.innerHTML = `<strong>${clothesFile.name}</strong>`;
+    checkReady();
+  });
+
+  function checkReady() { runBtn.disabled = !(personFile && clothesFile); }
+
+  runBtn.addEventListener('click', () => {
+    const formData = new FormData();
+    formData.append('person', personFile);
+    formData.append('clothes', clothesFile);
+    fetch('/try-on', {method: 'POST', body: formData})
+      .then(r => r.json())
+      .then(d => {
+        resultArea.innerHTML = `<img src="/results/${d.result}" alt="Result"> <button onclick="downloadFile('${d.result}')">Скачать</button>`;
+      })
+      .catch(e => { resultArea.innerHTML = `<p style="color:red">Ошибка: ${e.message}</p>`; });
+  });
+
+  function downloadFile(filename) {
+    const a = document.createElement('a');
+    a.href = `/results/${filename}`;
+    a.download = filename;
+    a.click();
+  }
+</script>
+</body>
+</html>
